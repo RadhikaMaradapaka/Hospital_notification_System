@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hospital Notification System - Home</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+  <style>
+    body {
+      background-color: #f8f9fa;
+    }
+    .welcome-section {
+      background-color: #212529;
+      color: white;
+      text-align: center;
+      padding: 30px 0;
+    }
+    .container-box {
+      background: #fff;
+      margin-top: 20px;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 2px 2px 12px rgba(0, 0, 0, 0.4);
+    }
+    #map {
+      height: 400px; /* must be defined for Leaflet to render */
+      margin-top: 20px;
+      border-radius: 10px;
+    }
+    .alert-button {
+      background-color: red;
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    #confirmModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 9999;
+    }
+    #confirmModal .modal-content {
+      background: #fff;
+      margin: 10% auto;
+      padding: 20px;
+      width: 300px;
+      border-radius: 8px;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Confirmation Modal -->
+  <div id="confirmModal">
+    <div class="modal-content">
+      <p id="modalText"></p>
+      <button id="confirmYes" class="btn btn-success">Yes</button>
+      <button id="confirmNo" class="btn btn-secondary">No</button>
+    </div>
+  </div>
+
+  <div class="welcome-section">
+  <h1>Welcome to Hospital Notification System</h1>
+  <p>Your health is our priority! Let's get you the right help when needed.</p>
+  <button id="emergencyBtn" class="btn btn-danger btn-lg m-2">🚨 Emergency Alert</button>
+  <button id="confirmBtn" class="btn btn-warning btn-lg m-2">⚠️ Confirm Alert</button>
+  <button id="dashboardBtn" class="btn btn-primary btn-lg m-2">📊 Go to Dashboard</button>
+
+</div>
+
+  <div class="container">
+
+  <!-- 1️⃣ Show map first -->
+  <div id="map"></div>
+
+  <!-- 2️⃣ Then show hospital table -->
+  <div class="container-box mt-4">
+    <h2>Nearby Hospitals</h2>
+    <p>Based on your current location:</p>
+    <div class="table-responsive">
+      <table class="table table-striped" id="hospitalTable">
+        <thead class="table-dark">
+          <tr>
+            <th>Name</th>
+            <th>Distance (km)</th>
+            <th>Address</th>
+            <th>Surgery Facility</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="container-box mt-4">
+    <h2>Emergency Notifications</h2>
+    <p>Click "Send Alert" to notify a nearby hospital in case of an emergency.</p>
+  </div>
+</div>
+
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.7.1/dist/leaflet.js"></script>
+  <script>
+    const GEOAPIFY_API_KEY = "9c4f900caf3347b0b111e74294de52ed";
+    let pending = null;
+
+    // Confirmation modal logic
+    function showConfirmation(name, address, lat, lng) {
+      pending = { name, address, lat, lng };
+      document.getElementById('modalText').innerHTML =
+        `🚨 Emergency Alert<br>Send alert to <strong>${name}</strong>?<br><em>${address}</em>`;
+      document.getElementById('confirmModal').style.display = 'block';
+    }
+
+    document.getElementById('confirmYes').onclick = () => {
+      document.getElementById('confirmModal').style.display = 'none';
+      const { name, address, lat, lng } = pending;
+      const timestamp = new Date().toISOString();
+      const reqs = JSON.parse(localStorage.getItem('requests') || '[]');
+      reqs.push({ timestamp, from: { lat, lng }, to: { name, address }, accepted: false });
+      localStorage.setItem('requests', JSON.stringify(reqs));
+      window.location.href = 'dashboard.html';
+    };
+
+    document.getElementById('confirmNo').onclick = () => {
+      document.getElementById('confirmModal').style.display = 'none';
+    };
+
+    // Initialize map after DOM is ready
+    window.onload = () => {
+      if (!navigator.geolocation) {
+        alert("Geolocation is not supported by your browser.");
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(async pos => {
+        const userLocation = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+
+        const map = L.map('map').setView([userLocation.latitude, userLocation.longitude], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        L.marker([userLocation.latitude, userLocation.longitude])
+          .addTo(map)
+          .bindPopup("You are here")
+          .openPopup();
+
+        const url = `https://api.geoapify.com/v2/places?categories=healthcare.hospital&filter=circle:${userLocation.longitude},${userLocation.latitude},5000&bias=proximity:${userLocation.longitude},${userLocation.latitude}&limit=10&apiKey=${GEOAPIFY_API_KEY}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const hospitals = data.features;
+        const tbody = document.querySelector("#hospitalTable tbody");
+
+        hospitals.forEach(h => {
+          const name = h.properties.name || "Unnamed Hospital";
+          const address = h.properties.formatted || "Address not available";
+          const distance = (h.properties.distance / 1000).toFixed(2);
+          const coords = h.geometry.coordinates;
+
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td>${name}</td>
+            <td>${distance}</td>
+            <td>${address}</td>
+            <td>Yes ✅</td>
+            <td>
+              <button class="alert-button" onclick="showConfirmation('${name}', '${address}', ${userLocation.latitude}, ${userLocation.longitude})">
+                Send Alert
+              </button>
+            </td>
+          `;
+          tbody.appendChild(row);
+
+          L.marker([coords[1], coords[0]], {
+            icon: L.icon({
+              iconUrl: 'https://cdn-icons-png.flaticon.com/512/2965/2965567.png',
+              iconSize: [25, 25],
+              iconAnchor: [12, 25],
+              popupAnchor: [0, -20]
+            })
+          }).addTo(map).bindPopup(`<strong>${name}</strong><br>${address}`);
+        });
+      }, () => {
+        alert("Unable to retrieve your location. Please allow location access.");
+      });
+    };
+    // 🚨 Emergency Alert button - triggers location and hospital loading
+document.getElementById('emergencyBtn').addEventListener('click', () => {
+  alert("Emergency Alert Activated! Nearby hospitals are being fetched.");
+});
+
+// ⚠️ Confirm Alert button - opens your existing confirmation modal
+document.getElementById('confirmBtn').addEventListener('click', () => {
+  document.getElementById('modalText').innerHTML = "⚠️ Do you want to confirm sending the alert?";
+  document.getElementById('confirmModal').style.display = 'block';
+});
+// 📊 Dashboard button - redirects to dashboard page
+document.getElementById('dashboardBtn').addEventListener('click', () => {
+  window.location.href = 'dashboard.html';
+});
+
+  </script>
+</body>
+</html>

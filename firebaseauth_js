@@ -1,0 +1,82 @@
+
+// Firebase configuration
+ // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+ const firebaseConfig = {
+    apiKey: "AIzaSyCrVByKXIX8kpU2bI-_jhm8EYQqgUmMRcM",
+    authDomain: "hospital-notification-system.firebaseapp.com",
+    projectId: "hospital-notification-system",
+    storageBucket: "hospital-notification-system.firebasestorage.app",
+    messagingSenderId: "531699524934",
+    appId: "1:531699524934:web:769c4daaf010a5dc6a3147",
+    measurementId: "G-BM5NM3NFKW"
+  };
+  
+  // Initialize Firebase
+  firebase.initializeApp(firebaseConfig);
+  
+  // Firebase Auth Reference
+  const auth = firebase.auth();
+  
+  // Show/Hide Password
+  function toggleVisibility(id, el) {
+    const input = document.getElementById(id);
+    const icon = el.querySelector("i");
+    if (input.type === "password") {
+      input.type = "text";
+      icon.classList.remove("fa-eye");
+      icon.classList.add("fa-eye-slash");
+    } else {
+      input.type = "password";
+      icon.classList.remove("fa-eye-slash");
+      icon.classList.add("fa-eye");
+    }
+  }
+  
+  // ========== LOGIN ==========
+  document.getElementById("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+  
+    auth.signInWithEmailAndPassword(email, password)
+      .then((userCredential) => {
+        alert("Login Successful!");
+        window.location.href = "test_home.html"; // Change this to your home page
+      })
+      .catch((error) => {
+        alert("Login Failed: " + error.message);
+      });
+  });
+  
+  // ========== SIGNUP ==========
+  document.getElementById("signupForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+  
+    const firstName = document.getElementById("signupFirstName").value;
+    const lastName = document.getElementById("signupLastName").value;
+    const email = document.getElementById("signupEmail").value;
+    const password = document.getElementById("signupPassword").value;
+    const confirmPassword = document.getElementById("signupConfirmPassword").value;
+  
+    if (password !== confirmPassword) {
+      alert("Passwords do not match.");
+      return;
+    }
+  
+    auth.createUserWithEmailAndPassword(email, password)
+      .then((userCredential) => {
+        const user = userCredential.user;
+        return user.updateProfile({
+          displayName: `${firstName}${lastName ? ' ' + lastName : ''}`
+        });
+      })
+      .then(() => {
+        alert("Signup Successful!");
+        window.location.href = "home.html"; // Change this to your signup redirect page
+      })
+      .catch((error) => {
+        alert("Signup Failed: " + error.message);
+      });
+  });
+  
+  
